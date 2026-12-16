@@ -3,6 +3,7 @@ import {
   Outlet,
   createRootRoute,
   createRoute,
+  createHashHistory,
   createRouter,
   useRouterState,
 } from '@tanstack/react-router'
@@ -155,7 +156,11 @@ const routeTree = rootRoute.addChildren([
   devGridRoute,
 ])
 
-export const router = createRouter({ routeTree })
+export const router = createRouter({
+  routeTree,
+  // The demo build is served as static files, so it routes on the URL hash.
+  history: import.meta.env.MODE === 'demo' ? createHashHistory() : undefined,
+})
 
 declare module '@tanstack/react-router' {
   interface Register {

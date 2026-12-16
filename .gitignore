@@ -33,3 +33,4 @@ supabase/.temp
 
 # Electron dev launcher build output
 dev-launcher/out
+dist-demo

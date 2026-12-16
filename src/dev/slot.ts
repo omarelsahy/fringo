@@ -24,6 +24,8 @@ export function devSessionPersistName(): string {
 
 /** Keep ?slot=N when navigating inside dev launcher iframes. */
 export function preserveDevSlotUrl(pathname: string): string {
+  // Demo build uses hash routing and an in-memory database: never reload the page.
+  if (import.meta.env.MODE === 'demo') return `#${pathname}`
   const slot = getDevSlot()
   if (slot === null) return pathname
   const joiner = pathname.includes('?') ? '&' : '?'
