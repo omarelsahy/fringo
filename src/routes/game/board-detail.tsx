@@ -8,6 +8,7 @@ import type { GuessReportResult } from '@/components/game/guess-report-menu'
 import {
   useBoard,
   useMarkSquare,
+  useGame,
   useGameSettings,
   useCurrentPlayer,
   usePlayers,
@@ -20,6 +21,7 @@ import type { BoardSquareWithAction } from '@/types/app'
 
 export function BoardDetailPage() {
   const { gameId, boardId } = useParams({ from: '/game/$gameId/boards/$boardId' })
+  const { data: game } = useGame(gameId)
   const { data: board, isLoading: boardLoading, error: boardError } = useBoard(boardId)
   const { data: settings, isLoading: settingsLoading, error: settingsError } = useGameSettings(gameId)
   const { data: players } = usePlayers(gameId)
@@ -72,11 +74,12 @@ export function BoardDetailPage() {
     return <ErrorBanner message="Board not found. Try going back and opening it again." />
   }
 
-  const disabled = board.state !== 'active'
+  const boardLocked = board.state !== 'active'
+  const disabled = boardLocked || game?.status !== 'active'
   const playerMap = Object.fromEntries((players ?? []).map((p) => [p.id, p.display_name]))
   const claim = claims?.find((c) => c.target_player_id === board.target_player_id)
   const claimedBy = claim ? playerMap[claim.claimed_by_player_id] : undefined
-  const wonFringo = disabled && claim?.claimed_by_player_id === currentPlayer?.id
+  const wonFringo = boardLocked && claim?.claimed_by_player_id === currentPlayer?.id
 
   return (
     <>
@@ -84,7 +87,7 @@ export function BoardDetailPage() {
         title={`${board.target.display_name}'s Board`}
         subtitle="Tap to mark · hold to report a guess"
         action={
-          disabled ? <Badge variant="warning">Fringo claimed</Badge> : undefined
+          boardLocked ? <Badge variant="warning">Fringo claimed</Badge> : undefined
         }
       />
       <div className="flex flex-1 flex-col gap-4 p-4">
@@ -102,7 +105,7 @@ export function BoardDetailPage() {
           squares={board.squares}
           onMark={handleMark}
           onLongPress={disabled ? undefined : setGuessSquare}
-          locked={disabled}
+          locked={boardLocked}
           wonFringo={wonFringo}
           claimedBy={claimedBy}
           disabled={disabled || markSquare.isPending}
