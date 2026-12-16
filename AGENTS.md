@@ -32,6 +32,7 @@ not change between runs.
 ### Build vs. lint vs. dev
 - `npm run dev` and `npm run lint` work.
 - `npm run build` (`tsc -b && vite build`) must pass — CI runs lint + build on every PR.
+- `npm run test:db` runs the pgTAP game-rule tests in `supabase/tests/database` (requires Supabase; also runs in CI).
 - `npm run test:dev-scenarios` smoke-tests scenario seeding (requires Supabase + Vite; also runs in CI).
 
 ### Testing

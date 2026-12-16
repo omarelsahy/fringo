@@ -14,7 +14,8 @@
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",
     "supabase:reset": "npx supabase db reset",
-    "supabase:gen-types": "npx supabase gen types typescript --local > src/types/database.ts && echo Types regenerated - see src/types/app.ts for helpers"
+    "supabase:gen-types": "npx supabase gen types typescript --local > src/types/database.ts && echo Types regenerated - see src/types/app.ts for helpers",
+    "test:db": "npx supabase test db"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.14",
