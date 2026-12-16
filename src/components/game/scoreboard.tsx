@@ -71,6 +71,7 @@ export function Scoreboard({ players, claims, events, playerNameById }: Scoreboa
             <div key={e.id} className="flex justify-between text-sm">
               <span>
                 {playerNameById[e.player_id]} · {reasonLabels[e.reason] ?? e.reason}
+                {e.note ? ` · ${e.note}` : ''}
               </span>
               <span className={e.points >= 0 ? 'text-emerald-400' : 'text-red-400'}>
                 {e.points >= 0 ? '+' : ''}

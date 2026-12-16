@@ -5,7 +5,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(46);
+SELECT plan(58);
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -295,6 +295,63 @@ SELECT is(
 );
 SELECT is(t.score('bob'), 0, 'a post-action guess applies the giveaway penalty to the reporter');
 SELECT is(t.score('alice'), 0, 'a post-action guess gives the target no point');
+
+-- ---------------------------------------------------------------------------
+-- Host corrections (spec 12.5)
+-- ---------------------------------------------------------------------------
+SELECT t.put('v_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('bob', 'alice'), 0, 0)));
+SELECT t.put('host_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('alice', 'host'), 1, 1)));
+
+SELECT t.as_user('u_alice');
+SELECT throws_ok(
+  format('SELECT public.admin_lock_action(%L)', t.id('v_action')),
+  'Admin only', 'only the host can lock an action'
+);
+SELECT throws_ok(
+  format('SELECT public.admin_adjust_score(%L, %L, 5)', t.id('game'), t.id('alice')),
+  'Admin only', 'only the host can adjust scores'
+);
+
+SELECT t.as_user('u_host');
+SELECT throws_ok(
+  format('SELECT public.admin_lock_action(%L)', t.id('host_action')),
+  'Cannot change actions about yourself', 'the host cannot lock actions about themselves'
+);
+SELECT lives_ok(
+  format('SELECT public.admin_lock_action(%L, %L)', t.id('v_action'), 'happened before the game'),
+  'the host can lock an action about another player'
+);
+SELECT is(
+  (SELECT global_state || '/' || locked_reason FROM public.selected_actions WHERE id = t.id('v_action')),
+  'locked/admin', 'a host lock marks the action locked by admin'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.board_squares WHERE selected_action_id = t.id('v_action') AND state <> 'locked'),
+  0, 'a host lock locks the action on every board'
+);
+SELECT lives_ok(
+  format('SELECT public.admin_unlock_action(%L)', t.id('v_action')),
+  'the host can unlock an action'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.board_squares WHERE selected_action_id = t.id('v_action') AND state <> 'unmarked'),
+  0, 'unlocking returns the action''s squares to unmarked'
+);
+SELECT throws_ok(
+  format('SELECT public.admin_unlock_action(%L)', t.id('v_action')),
+  'Action is not locked', 'unlocking an action that is not locked fails'
+);
+SELECT throws_ok(
+  format('SELECT public.admin_adjust_score(%L, %L, 0)', t.id('game'), t.id('bob')),
+  'Points must not be zero', 'a score adjustment must change the score'
+);
+SELECT throws_ok(
+  format('SELECT public.admin_adjust_score(%L, %L, 2)', t.id('game'), gen_random_uuid()),
+  'Player not in this game', 'the host can only adjust scores of players in their game'
+);
+SELECT public.admin_adjust_score(t.id('game'), t.id('bob'), 2, 'late bonus');
+SELECT is(t.score('bob'), 2, 'a score adjustment changes the player''s score');
+SELECT public.admin_adjust_score(t.id('game'), t.id('bob'), -2, 'undo bonus');
 
 -- ---------------------------------------------------------------------------
 -- 17.5 Fringo claims

@@ -61,6 +61,26 @@ export const api = {
     return rpc<void>('reveal_game', { p_game_id: gameId })
   },
 
+  adminAdjustScore(gameId: string, playerId: string, points: number, note?: string) {
+    return rpc<string>('admin_adjust_score', {
+      p_game_id: gameId,
+      p_player_id: playerId,
+      p_points: points,
+      p_note: note?.trim() || null,
+    })
+  },
+
+  adminLockAction(selectedActionId: string, reason?: string) {
+    return rpc<void>('admin_lock_action', {
+      p_selected_action_id: selectedActionId,
+      p_reason: reason?.trim() || null,
+    })
+  },
+
+  adminUnlockAction(selectedActionId: string) {
+    return rpc<void>('admin_unlock_action', { p_selected_action_id: selectedActionId })
+  },
+
   submitAction(gameId: string, targetPlayerId: string, text: string) {
     return rpc<string>('submit_action', {
       p_game_id: gameId,

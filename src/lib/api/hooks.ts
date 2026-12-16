@@ -16,6 +16,7 @@ export const queryKeys = {
   guesses: (id: string) => ['guesses', id] as const,
   revealBoards: (id: string) => ['reveal-boards', id] as const,
   revealSubmissions: (id: string) => ['reveal-submissions', id] as const,
+  selectedActions: (id: string) => ['selected-actions', id] as const,
 }
 
 export function useGame(gameId: string) {
@@ -188,6 +189,41 @@ export function useReportGuess(gameId: string, boardId: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.guesses(gameId) })
       void qc.invalidateQueries({ queryKey: queryKeys.players(gameId) })
       invalidateCurrentPlayer(qc, gameId)
+    },
+  })
+}
+
+/** Selected actions the current player may see (never their own until reveal). */
+export function useSelectedActions(gameId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.selectedActions(gameId),
+    queryFn: () => api.getAllSelectedActions(gameId),
+    enabled: !!gameId && enabled,
+  })
+}
+
+export function useAdminAdjustScore(gameId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ playerId, points, note }: { playerId: string; points: number; note?: string }) =>
+      api.adminAdjustScore(gameId, playerId, points, note),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.scores(gameId) })
+      void qc.invalidateQueries({ queryKey: queryKeys.players(gameId) })
+      invalidateCurrentPlayer(qc, gameId)
+    },
+  })
+}
+
+export function useAdminToggleActionLock(gameId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ actionId, lock, reason }: { actionId: string; lock: boolean; reason?: string }) =>
+      lock ? api.adminLockAction(actionId, reason) : api.adminUnlockAction(actionId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.selectedActions(gameId) })
+      void qc.invalidateQueries({ queryKey: ['my-boards', gameId] })
+      void qc.invalidateQueries({ queryKey: ['board'] })
     },
   })
 }
