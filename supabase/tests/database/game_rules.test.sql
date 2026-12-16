@@ -5,7 +5,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(58);
+SELECT plan(62);
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -271,6 +271,11 @@ SELECT is(
   'unmarked', 'an incorrect guess locks nothing'
 );
 SELECT is(t.score('bob'), 1, 'an incorrect guess does not change the target''s score');
+SELECT is(
+  (SELECT guess_text || '/' || coalesce(matched_selected_action_id::text, 'none')
+   FROM public.guesses WHERE target_player_id = t.id('bob') AND result = 'incorrect'),
+  '/none', 'an incorrect guess stores nothing that reveals the reported square''s action'
+);
 SELECT throws_ok(
   format('SELECT public.report_guess(%L, %L)', t.sq(t.board('alice', 'bob'), 2, 2), 'incorrect'),
   'Target has no guesses remaining', 'a target with no guesses left cannot guess again'
@@ -283,7 +288,12 @@ SELECT public.mark_square(t.sq(t.board('host', 'alice'), 2, 2));
 SELECT t.as_user('u_bob');
 SELECT public.report_guess(
   (SELECT id FROM public.board_squares WHERE board_id = t.board('bob', 'alice') AND selected_action_id = t.id('w_action')),
-  'correct_post_action'
+  'correct'
+);
+SELECT is(
+  (SELECT result FROM public.guesses WHERE matched_selected_action_id = t.id('w_action')),
+  'correct_post_action',
+  'a correct guess reported by a player who has not marked it counts as post-action when someone else has'
 );
 SELECT is(
   (SELECT state FROM public.board_squares WHERE id = t.sq(t.board('host', 'alice'), 2, 2)),
@@ -295,6 +305,20 @@ SELECT is(
 );
 SELECT is(t.score('bob'), 0, 'a post-action guess applies the giveaway penalty to the reporter');
 SELECT is(t.score('alice'), 0, 'a post-action guess gives the target no point');
+
+-- An incorrect report on an action must not block a later correct guess of it
+-- (the host is the target; the action sits outside Alice's winning lines below).
+SELECT t.put('z_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('alice', 'host'), 2, 2)));
+SELECT t.put('z_square', (SELECT id FROM public.board_squares WHERE board_id = t.board('bob', 'host') AND selected_action_id = t.id('z_action')));
+SELECT public.report_guess(t.id('z_square'), 'incorrect');
+SELECT lives_ok(
+  format('SELECT public.report_guess(%L, %L)', t.id('z_square'), 'correct'),
+  'a correct guess can be reported on an action that already had an incorrect report'
+);
+SELECT is(
+  (SELECT result FROM public.guesses WHERE matched_selected_action_id = t.id('z_action')),
+  'correct_pre_action', 'a correct guess on an unmarked action counts as pre-action'
+);
 
 -- ---------------------------------------------------------------------------
 -- Host corrections (spec 12.5)
