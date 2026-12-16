@@ -8,3 +8,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+declare module 'virtual:pglite-fs-bundle' {
+  const base64: string
+  export default base64
+}

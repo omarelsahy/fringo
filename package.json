@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:dev-scenarios": "tsx scripts/test-dev-scenarios.mts",
+    "build:demo": "vite build --mode demo --outDir dist-demo && node scripts/demo-prune.mjs",
     "preview": "vite preview",
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",
@@ -38,6 +39,7 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^9.25.0",
     "@tailwindcss/vite": "^4.1.8",
     "@types/node": "^22.15.29",

@@ -38,6 +38,7 @@ npm run dev
 | `npm run test:dev-scenarios` | Smoke-test dev scenario seeding (needs Supabase + Vite) |
 | `Fringo Dev Launcher.bat` | Windows: double-click to start Supabase, Vite, and launcher |
 | `npm run build` | Production build |
+| `npm run build:demo` | Static demo in `dist-demo/`: no Supabase needed, see below |
 | `npm run supabase:start` | Start local Supabase stack |
 | `npm run supabase:reset` | Reset DB and run migrations |
 | `npm run supabase:gen-types` | Regenerate TypeScript types from schema |
@@ -58,3 +59,10 @@ npm run dev
 6. Host reveals all hidden data postgame
 
 See [fringo_ai_agent_handoff.md](./fringo_ai_agent_handoff.md) for full game design spec, [TESTING.md](./TESTING.md) for the manual checklist, and [DEV_LAUNCHER.md](./DEV_LAUNCHER.md) for the multi-player dev tool.
+
+## Demo build
+
+`npm run build:demo` makes a static, backend-free copy of the app in `dist-demo/` for previewing. It runs the real
+migrations in the browser with [PGlite](https://pglite.dev) (Postgres compiled to WebAssembly), seeds three games with
+made-up players, and adds a yellow bar to switch between players. Nothing is saved: reloading starts fresh. The demo
+code lives in `src/demo/` and is only bundled in demo mode. `npx tsx scripts/demo-seed-check.mts` checks the seed in Node.
