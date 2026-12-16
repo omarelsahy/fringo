@@ -49,6 +49,9 @@ jobs:
       - name: Reset database
         run: npm run supabase:reset
 
+      - name: Run database game-rule tests
+        run: npm run test:db
+
       - name: Sync .env from Supabase
         run: node scripts/sync-env-from-supabase.mjs
 

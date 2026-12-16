@@ -15,7 +15,7 @@ import type {
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   await ensureAnonymousAuth()
   const { data, error } = await supabase.rpc(fn as never, args as never)
-  if (error) throw error
+  if (error) throw new Error(error.message || `RPC ${fn} failed`)
   return data as T
 }
 
@@ -24,6 +24,7 @@ export const api = {
     return rpc<string>('create_game', {
       p_name: input.name,
       p_category: input.category ?? null,
+      p_display_name: input.displayName?.trim() || null,
       p_board_rows: input.board_rows,
       p_board_cols: input.board_cols,
       p_has_free_space: input.has_free_space,
@@ -58,6 +59,26 @@ export const api = {
 
   revealGame(gameId: string) {
     return rpc<void>('reveal_game', { p_game_id: gameId })
+  },
+
+  adminAdjustScore(gameId: string, playerId: string, points: number, note?: string) {
+    return rpc<string>('admin_adjust_score', {
+      p_game_id: gameId,
+      p_player_id: playerId,
+      p_points: points,
+      p_note: note?.trim() || null,
+    })
+  },
+
+  adminLockAction(selectedActionId: string, reason?: string) {
+    return rpc<void>('admin_lock_action', {
+      p_selected_action_id: selectedActionId,
+      p_reason: reason?.trim() || null,
+    })
+  },
+
+  adminUnlockAction(selectedActionId: string) {
+    return rpc<void>('admin_unlock_action', { p_selected_action_id: selectedActionId })
   },
 
   submitAction(gameId: string, targetPlayerId: string, text: string) {
@@ -137,6 +158,7 @@ export const api = {
       .select('*')
       .eq('game_id', gameId)
       .eq('user_id', userId)
+      .eq('status', 'active')
       .maybeSingle()
     if (error) throw error
     return data
