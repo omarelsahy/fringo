@@ -55,8 +55,14 @@ export function GuessPage() {
               <div key={g.id} className="rounded-md border border-border p-3 text-sm space-y-1">
                 <p>
                   <span className="font-medium">{playerMap[g.target_player_id]}</span>
-                  {' guessed '}
-                  <span className="italic">&ldquo;{g.guess_text}&rdquo;</span>
+                  {g.result === 'incorrect' || !g.guess_text ? (
+                    ' made a wrong guess'
+                  ) : (
+                    <>
+                      {' guessed '}
+                      <span className="italic">&ldquo;{g.guess_text}&rdquo;</span>
+                    </>
+                  )}
                 </p>
                 <p className="text-muted-foreground">
                   Reported by {playerMap[g.guessed_by_player_id]}

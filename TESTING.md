@@ -49,9 +49,11 @@ For N active players:
 ## Guesses (17.6)
 
 - [ ] Board owner long-presses action card to open guess report menu
-- [ ] Pre-action correct guess: target +1, action locked globally
-- [ ] Post-action correct guess: reporting player -1 (giveaway), unmarked squares locked
-- [ ] Incorrect guess consumes target's guess token, no score change
+- [ ] Menu offers "guessed it correctly" and "guessed incorrectly"; the server decides before/after from everyone's marks
+- [ ] Correct guess when nobody has marked it: target +1, action locked globally
+- [ ] Correct guess when someone else marked it, reported by a player who hasn't: reporting player -1 (giveaway), unmarked squares locked
+- [ ] Incorrect guess consumes target's guess token, no score change, and the target's Guesses page shows "made a wrong guess" with no action text
+- [ ] A correct guess can still be reported on an action that earlier had an incorrect report
 - [ ] Blocked when target guesses_remaining = 0
 - [ ] Blocked when action already locked
 

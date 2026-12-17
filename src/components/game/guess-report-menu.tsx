@@ -2,7 +2,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { BoardSquareWithAction } from '@/types/app'
 
-export type GuessReportResult = 'correct_pre_action' | 'correct_post_action' | 'incorrect'
+// 'correct' lets the server decide whether the guess came before or after the action,
+// because only the server can see marks on other players' boards.
+export type GuessReportResult = 'correct' | 'incorrect'
 
 interface GuessReportMenuProps {
   square: BoardSquareWithAction
@@ -22,7 +24,6 @@ export function GuessReportMenu({
   onClose,
 }: GuessReportMenuProps) {
   const actionText = square.selected_actions?.action_text ?? 'this action'
-  const isActionMarked = square.action_marked_globally
   const isLocked = square.state === 'locked' || square.selected_actions?.global_state === 'locked'
 
   return (
@@ -56,26 +57,22 @@ export function GuessReportMenu({
               <Button
                 className="h-auto w-full justify-start whitespace-normal py-3 text-left"
                 variant="secondary"
-                disabled={busy || isActionMarked}
-                onClick={() => onReport('correct_pre_action')}
+                disabled={busy}
+                onClick={() => onReport('correct')}
               >
-                Target guessed correctly before committing the action
+                {targetName} guessed it correctly
               </Button>
-              <Button
-                className="h-auto w-full justify-start whitespace-normal py-3 text-left"
-                variant="secondary"
-                disabled={busy || !isActionMarked}
-                onClick={() => onReport('correct_post_action')}
-              >
-                Target guessed correctly after committing the action
-              </Button>
+              <p className="text-xs text-muted-foreground">
+                If nobody has marked it yet, {targetName} earns a point and the action locks for
+                everyone. If someone already marked it, you take the giveaway penalty.
+              </p>
               <Button
                 className="h-auto w-full justify-start whitespace-normal py-3 text-left"
                 variant="outline"
                 disabled={busy}
                 onClick={() => onReport('incorrect')}
               >
-                Target guessed incorrectly
+                {targetName} guessed incorrectly
               </Button>
             </>
           )}
