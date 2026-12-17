@@ -5,7 +5,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(62);
+SELECT plan(69);
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -234,25 +234,33 @@ SELECT throws_ok(
 );
 
 -- ---------------------------------------------------------------------------
--- 17.6 Guesses (Bob is the target; Alice and the host observe him)
+-- 17.6 Guesses: the target guesses, observers answer
 -- ---------------------------------------------------------------------------
+-- Bob is the target; Alice and the host observe him.
 SELECT t.put('x_square', t.sq(t.board('alice', 'bob'), 0, 0));
 SELECT t.put('x_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.id('x_square')));
 
+SELECT t.as_user('u_bob');
+SELECT t.put('g1', public.submit_guess(t.id('game'), 'I order fries'));
+SELECT is(
+  (SELECT guesses_remaining FROM public.game_players WHERE id = t.id('bob')),
+  1, 'a guess uses one of the target''s guesses'
+);
+SELECT throws_ok(
+  format('SELECT public.submit_guess(%L, %L)', t.id('game'), 'another'),
+  'Wait for your last guess to be answered', 'a target has one open guess at a time'
+);
+
 SELECT t.as_user('u_alice');
-SELECT lives_ok(
-  format('SELECT public.report_guess(%L, %L)', t.id('x_square'), 'correct_pre_action'),
-  'a board owner can report a correct pre-action guess'
+SELECT is(
+  public.confirm_guess(t.id('g1'), t.id('x_square')),
+  'correct_pre_action', 'an observer confirms a guess nobody has marked as pre-action'
 );
 SELECT is(
   (SELECT count(*)::int FROM public.board_squares WHERE selected_action_id = t.id('x_action') AND state <> 'locked'),
   0, 'a correct pre-action guess locks the action on every board'
 );
 SELECT is(t.score('bob'), 1, 'a correct pre-action guess awards the target a point');
-SELECT is(
-  (SELECT guesses_remaining FROM public.game_players WHERE id = t.id('bob')),
-  1, 'a guess uses one of the target''s guesses'
-);
 
 SELECT t.as_user('u_host');
 SELECT throws_ok(
@@ -262,38 +270,38 @@ SELECT throws_ok(
   'Square cannot be marked', 'a locked square cannot be marked'
 );
 
--- Incorrect guess: uses a guess, no lock, no score.
+-- Incorrect guess: needs every observer to say it is not on their board.
+SELECT t.as_user('u_bob');
+SELECT t.put('g2', public.submit_guess(t.id('game'), 'I sing karaoke'));
 SELECT t.as_user('u_alice');
-SELECT t.put('y_square', t.sq(t.board('alice', 'bob'), 1, 1));
-SELECT public.report_guess(t.id('y_square'), 'incorrect');
-SELECT is(
-  (SELECT state FROM public.board_squares WHERE id = t.id('y_square')),
-  'unmarked', 'an incorrect guess locks nothing'
-);
+SELECT is(public.decline_guess(t.id('g2')), 'pending', 'one observer declining leaves the guess open');
+SELECT t.as_user('u_host');
+SELECT is(public.decline_guess(t.id('g2')), 'incorrect', 'the guess is incorrect once every observer declines');
 SELECT is(t.score('bob'), 1, 'an incorrect guess does not change the target''s score');
 SELECT is(
-  (SELECT guess_text || '/' || coalesce(matched_selected_action_id::text, 'none')
-   FROM public.guesses WHERE target_player_id = t.id('bob') AND result = 'incorrect'),
-  '/none', 'an incorrect guess stores nothing that reveals the reported square''s action'
+  (SELECT count(*)::int FROM public.board_squares bs JOIN public.boards b ON b.id = bs.board_id
+   WHERE b.target_player_id = t.id('bob') AND bs.state = 'locked'),
+  2, 'an incorrect guess locks nothing'
 );
+SELECT t.as_user('u_bob');
 SELECT throws_ok(
-  format('SELECT public.report_guess(%L, %L)', t.sq(t.board('alice', 'bob'), 2, 2), 'incorrect'),
-  'Target has no guesses remaining', 'a target with no guesses left cannot guess again'
+  format('SELECT public.submit_guess(%L, %L)', t.id('game'), 'one more'),
+  'No guesses remaining', 'a target with no guesses left cannot guess again'
 );
 
--- Post-action guess (Alice is the target): the host has already marked it.
+-- Post-action guess (Alice is the target): the host has already marked it,
+-- and Bob, who has not, confirms it.
 SELECT t.as_user('u_host');
 SELECT t.put('w_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('host', 'alice'), 2, 2)));
 SELECT public.mark_square(t.sq(t.board('host', 'alice'), 2, 2));
+SELECT t.as_user('u_alice');
+SELECT t.put('g3', public.submit_guess(t.id('game'), 'I spill a drink'));
 SELECT t.as_user('u_bob');
-SELECT public.report_guess(
-  (SELECT id FROM public.board_squares WHERE board_id = t.board('bob', 'alice') AND selected_action_id = t.id('w_action')),
-  'correct'
-);
 SELECT is(
-  (SELECT result FROM public.guesses WHERE matched_selected_action_id = t.id('w_action')),
+  public.confirm_guess(t.id('g3'),
+    (SELECT id FROM public.board_squares WHERE board_id = t.board('bob', 'alice') AND selected_action_id = t.id('w_action'))),
   'correct_post_action',
-  'a correct guess reported by a player who has not marked it counts as post-action when someone else has'
+  'a guess confirmed by a player who has not marked it is post-action when someone else has'
 );
 SELECT is(
   (SELECT state FROM public.board_squares WHERE id = t.sq(t.board('host', 'alice'), 2, 2)),
@@ -303,27 +311,52 @@ SELECT is(
   (SELECT state FROM public.board_squares WHERE board_id = t.board('bob', 'alice') AND selected_action_id = t.id('w_action')),
   'locked', 'a post-action guess locks squares not yet marked'
 );
-SELECT is(t.score('bob'), 0, 'a post-action guess applies the giveaway penalty to the reporter');
 SELECT is(t.score('alice'), 0, 'a post-action guess gives the target no point');
+SELECT is(t.score('bob'), 1, 'confirming a guess costs the confirming player nothing');
+SELECT throws_ok(
+  format('SELECT public.name_giveaway(%L, %L)', t.id('g3'), t.id('host')),
+  'Only the player who guessed can name the giveaway', 'only the target names the giveaway player'
+);
+SELECT t.as_user('u_alice');
+SELECT throws_ok(
+  format('SELECT public.submit_guess(%L, %L)', t.id('game'), 'next'),
+  'Name who gave away your last guess first', 'the target names the giveaway before guessing again'
+);
+SELECT public.name_giveaway(t.id('g3'), t.id('bob'));
+SELECT is(t.score('bob'), 0, 'the named giveaway player takes the giveaway penalty');
 
--- An incorrect report on an action must not block a later correct guess of it
+-- An incorrect guess on an action does not block a later correct guess of it
 -- (the host is the target; the action sits outside Alice's winning lines below).
 SELECT t.put('z_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('alice', 'host'), 2, 2)));
 SELECT t.put('z_square', (SELECT id FROM public.board_squares WHERE board_id = t.board('bob', 'host') AND selected_action_id = t.id('z_action')));
-SELECT public.report_guess(t.id('z_square'), 'incorrect');
-SELECT lives_ok(
-  format('SELECT public.report_guess(%L, %L)', t.id('z_square'), 'correct'),
-  'a correct guess can be reported on an action that already had an incorrect report'
+SELECT t.as_user('u_host');
+SELECT t.put('g4', public.submit_guess(t.id('game'), 'something vague'));
+SELECT throws_ok(
+  format('SELECT public.decline_guess(%L)', t.id('g4')),
+  'Only players with a board about this target can answer', 'a target cannot answer their own guess'
 );
+SELECT t.as_user('u_alice');
+SELECT public.decline_guess(t.id('g4'));
+SELECT t.as_user('u_bob');
+SELECT public.decline_guess(t.id('g4'));
+SELECT t.as_user('u_host');
+SELECT t.put('g5', public.submit_guess(t.id('game'), 'the real one'));
+SELECT t.as_user('u_bob');
 SELECT is(
-  (SELECT result FROM public.guesses WHERE matched_selected_action_id = t.id('z_action')),
-  'correct_pre_action', 'a correct guess on an unmarked action counts as pre-action'
+  public.confirm_guess(t.id('g5'), t.id('z_square')),
+  'correct_pre_action', 'a correct guess still counts on an action that had an incorrect guess'
 );
 
 -- ---------------------------------------------------------------------------
 -- Host corrections (spec 12.5)
 -- ---------------------------------------------------------------------------
-SELECT t.put('v_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('bob', 'alice'), 0, 0)));
+-- An action about Alice that nobody has marked or locked yet.
+SELECT t.put('v_action', (
+  SELECT selected_action_id FROM public.board_squares
+  WHERE board_id = t.board('bob', 'alice') AND state = 'unmarked'
+    AND selected_action_id <> t.id('w_action')
+  ORDER BY row_index, col_index LIMIT 1
+));
 SELECT t.put('host_action', (SELECT selected_action_id FROM public.board_squares WHERE id = t.sq(t.board('alice', 'host'), 1, 1)));
 
 SELECT t.as_user('u_alice');
@@ -399,6 +432,11 @@ SELECT throws_ok(
   'Board not active', 'no one can mark a board after its target is claimed'
 );
 
+-- Alice opens a guess; Bob's claim on her below voids it and refunds it.
+SELECT t.as_user('u_alice');
+SELECT t.put('g6', public.submit_guess(t.id('game'), 'left open'));
+SELECT t.as_user('u_bob');
+
 -- Bob completes a single row on his board about Alice.
 SELECT public.mark_square(t.sq(t.board('bob', 'alice'), t.open_row(t.board('bob', 'alice')), 0));
 SELECT public.mark_square(t.sq(t.board('bob', 'alice'), (SELECT row_index FROM public.board_squares WHERE board_id = t.board('bob', 'alice') AND state = 'marked'), 1));
@@ -407,6 +445,14 @@ SELECT is(
   'fringo', 'a completed row claims the target for normal points'
 );
 SELECT is(t.score('bob'), 1, 'a normal Fringo awards normal_fringo_points');
+SELECT is(
+  (SELECT result FROM public.guesses WHERE id = t.id('g6')),
+  'void', 'a claim voids the target''s open guess'
+);
+SELECT is(
+  (SELECT guesses_remaining FROM public.game_players WHERE id = t.id('alice')),
+  1, 'a voided guess is refunded'
+);
 
 -- The host claims Bob, the last unclaimed target.
 SELECT t.as_user('u_host');

@@ -442,11 +442,45 @@ export type Database = {
           },
         ]
       }
+      guess_declines: {
+        Row: {
+          created_at: string
+          guess_id: string
+          player_id: string
+        }
+        Insert: {
+          created_at?: string
+          guess_id: string
+          player_id: string
+        }
+        Update: {
+          created_at?: string
+          guess_id?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guess_declines_guess_id_fkey"
+            columns: ["guess_id"]
+            isOneToOne: false
+            referencedRelation: "guesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guess_declines_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "game_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guesses: {
         Row: {
           accused_giveaway_player_id: string | null
           created_at: string
           game_id: string
+          giveaway_decided_at: string | null
           guess_text: string
           guessed_by_player_id: string
           id: string
@@ -460,6 +494,7 @@ export type Database = {
           accused_giveaway_player_id?: string | null
           created_at?: string
           game_id: string
+          giveaway_decided_at?: string | null
           guess_text: string
           guessed_by_player_id: string
           id?: string
@@ -473,6 +508,7 @@ export type Database = {
           accused_giveaway_player_id?: string | null
           created_at?: string
           game_id?: string
+          giveaway_decided_at?: string | null
           guess_text?: string
           guessed_by_player_id?: string
           id?: string
@@ -764,6 +800,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_guess: {
+        Args: { p_board_square_id: string; p_guess_id: string }
+        Returns: string
+      }
+      decline_guess: { Args: { p_guess_id: string }; Returns: string }
+      name_giveaway: {
+        Args: { p_giveaway_player_id: string | null; p_guess_id: string }
+        Returns: undefined
+      }
       admin_adjust_score: {
         Args: {
           p_game_id: string
@@ -893,19 +938,7 @@ export type Database = {
         Returns: undefined
       }
       remove_upvote: { Args: { p_submission_id: string }; Returns: undefined }
-      report_guess: {
-        Args: { p_board_square_id: string; p_result: string }
-        Returns: string
-      }
-      resolve_guess: {
-        Args: {
-          p_giveaway_player_id?: string
-          p_guess_id: string
-          p_matched_selected_action_id?: string
-          p_result: string
-        }
-        Returns: undefined
-      }
+      resolve_guess: { Args: { p_guess_id: string }; Returns: undefined }
       reveal_game: { Args: { p_game_id: string }; Returns: undefined }
       start_game: { Args: { p_game_id: string }; Returns: undefined }
       start_setup: { Args: { p_game_id: string }; Returns: undefined }

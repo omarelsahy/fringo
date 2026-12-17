@@ -14,6 +14,7 @@ export const queryKeys = {
   scores: (id: string) => ['scores', id] as const,
   claims: (id: string) => ['claims', id] as const,
   guesses: (id: string) => ['guesses', id] as const,
+  guessDeclines: (id: string) => ['guess-declines', id] as const,
   revealBoards: (id: string) => ['reveal-boards', id] as const,
   revealSubmissions: (id: string) => ['reveal-submissions', id] as const,
   selectedActions: (id: string) => ['selected-actions', id] as const,
@@ -178,19 +179,57 @@ export function useMarkSquare(gameId: string, boardId: string) {
   })
 }
 
-export function useReportGuess(gameId: string, boardId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ squareId, result }: { squareId: string; result: string }) =>
-      api.reportGuess(squareId, result),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.board(boardId) })
-      void qc.invalidateQueries({ queryKey: queryKeys.scores(gameId) })
-      void qc.invalidateQueries({ queryKey: queryKeys.guesses(gameId) })
-      void qc.invalidateQueries({ queryKey: queryKeys.players(gameId) })
-      invalidateCurrentPlayer(qc, gameId)
-    },
+export function useMyGuessDeclines(gameId: string) {
+  return useQuery({
+    queryKey: queryKeys.guessDeclines(gameId),
+    queryFn: () => api.getMyGuessDeclines(),
+    enabled: !!gameId,
   })
+}
+
+function useInvalidateGuesses(gameId: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: queryKeys.guesses(gameId) })
+    void qc.invalidateQueries({ queryKey: queryKeys.guessDeclines(gameId) })
+    void qc.invalidateQueries({ queryKey: queryKeys.scores(gameId) })
+    void qc.invalidateQueries({ queryKey: queryKeys.players(gameId) })
+    void qc.invalidateQueries({ queryKey: ['board'] })
+    invalidateCurrentPlayer(qc, gameId)
+  }
+}
+
+export function useSubmitGuess(gameId: string) {
+  const onSuccess = useInvalidateGuesses(gameId)
+  return useMutation({ mutationFn: (text: string) => api.submitGuess(gameId, text), onSuccess })
+}
+
+export function useConfirmGuess(gameId: string) {
+  const onSuccess = useInvalidateGuesses(gameId)
+  return useMutation({
+    mutationFn: ({ guessId, squareId }: { guessId: string; squareId: string }) =>
+      api.confirmGuess(guessId, squareId),
+    onSuccess,
+  })
+}
+
+export function useDeclineGuess(gameId: string) {
+  const onSuccess = useInvalidateGuesses(gameId)
+  return useMutation({ mutationFn: (guessId: string) => api.declineGuess(guessId), onSuccess })
+}
+
+export function useNameGiveaway(gameId: string) {
+  const onSuccess = useInvalidateGuesses(gameId)
+  return useMutation({
+    mutationFn: ({ guessId, playerId }: { guessId: string; playerId: string | null }) =>
+      api.nameGiveaway(guessId, playerId),
+    onSuccess,
+  })
+}
+
+export function useResolveGuessIncorrect(gameId: string) {
+  const onSuccess = useInvalidateGuesses(gameId)
+  return useMutation({ mutationFn: (guessId: string) => api.resolveGuessIncorrect(guessId), onSuccess })
 }
 
 /** Selected actions the current player may see (never their own until reveal). */

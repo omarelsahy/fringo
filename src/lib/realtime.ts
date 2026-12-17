@@ -76,6 +76,8 @@ export function useGameRealtime(gameId: string, playerId?: string) {
           void qc.invalidateQueries({ queryKey: queryKeys.guesses(gameId) })
           void qc.invalidateQueries({ queryKey: queryKeys.players(gameId) })
           void qc.invalidateQueries({ queryKey: ['current-player', gameId] })
+          // A confirmed guess locks squares on every board for that target.
+          void qc.invalidateQueries({ queryKey: ['board'] })
         },
       )
       .subscribe()

@@ -395,9 +395,9 @@ async function main() {
     await page.screenshot({ path: `${ARTIFACTS}/03-boards-list.png`, fullPage: true })
     notes.push('Reached boards list')
 
-    // Open every board for each player and mark toward Fringo; try a long-press guess once
+    // Open every board for each player and mark toward Fringo.
+    // Guessing (Guess tab, then observers answer on their boards) is not exercised here.
     log('Marking boards toward Fringo claims')
-    let guessTried = false
     for (let slot = 0; slot < 5; slot += 1) {
       await page.evaluate(() => {
         const btn = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'boards')
@@ -431,41 +431,8 @@ async function main() {
         await sleep(900)
         const marks = await markUnmarkedSquares(frame, 9)
         if (marks > 0) log(`${NAMES[slot]} marked ${marks} on board #${bi}`)
-
-        if (!guessTried) {
-          // FringoGrid listens for mouse/touch long-press (500ms)
-          const longPressed = await frame.evaluate(async () => {
-            const btn = [...document.querySelectorAll('button')].find((b) => {
-              const t = (b.textContent ?? '').trim()
-              return t.length > 8 && !b.disabled && !t.toLowerCase().includes('free')
-            })
-            if (!btn) return false
-            btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-            await new Promise((r) => setTimeout(r, 600))
-            btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
-            return true
-          })
-          if (longPressed) {
-            await sleep(400)
-            const menu = await frame.evaluate(() => document.body.innerText)
-            if (/Report a Guess|guessed correctly|guessed incorrectly/i.test(menu)) {
-              notes.push('Guess report menu opened via long-press')
-              const reported = await frame.evaluate(() => {
-                const b = [...document.querySelectorAll('button')].find((x) =>
-                  /guessed incorrectly/i.test(x.textContent ?? ''),
-                )
-                if (!b) return false
-                ;(b as HTMLButtonElement).click()
-                return true
-              })
-              if (reported) notes.push('Reported incorrect guess')
-              guessTried = true
-            }
-          }
-        }
       }
     }
-    if (!guessTried) notes.push('Guess long-press not exercised (boards may have been locked)')
 
     await page.screenshot({ path: `${ARTIFACTS}/04-after-marks.png`, fullPage: true })
 
