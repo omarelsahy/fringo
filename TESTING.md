@@ -48,14 +48,16 @@ For N active players:
 
 ## Guesses (17.6)
 
-- [ ] Board owner long-presses action card to open guess report menu
-- [ ] Menu offers "guessed it correctly" and "guessed incorrectly"; the server decides before/after from everyone's marks
-- [ ] Correct guess when nobody has marked it: target +1, action locked globally
-- [ ] Correct guess when someone else marked it, reported by a player who hasn't: reporting player -1 (giveaway), unmarked squares locked
-- [ ] Incorrect guess consumes target's guess token, no score change, and the target's Guesses page shows "made a wrong guess" with no action text
-- [ ] A correct guess can still be reported on an action that earlier had an incorrect report
+- [ ] Target types a guess on the Guess tab; it uses one guess and shows "Waiting for the others"
+- [ ] Target can't open a second guess while one is waiting
+- [ ] Observers see a count on the Guess tab and the guess under "Guesses to answer"
+- [ ] On the board, "Pick the matching square" then tapping a square confirms the guess (marked squares can be picked too)
+- [ ] Nobody had marked it: target +1, action locked on every board
+- [ ] Someone had marked it: unmarked squares locked; target is asked who gave it away (or Nobody); that player -1
+- [ ] One observer saying "It's not on my board" leaves the guess open; it's incorrect once every observer says so
+- [ ] Host can mark a waiting guess incorrect (not one about themselves)
+- [ ] A target who gets claimed has their waiting guess voided and refunded
 - [ ] Blocked when target guesses_remaining = 0
-- [ ] Blocked when action already locked
 
 ## End/Reveal (17.7)
 

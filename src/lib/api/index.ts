@@ -114,11 +114,36 @@ export const api = {
     return rpc<MarkSquareResult>('mark_square', { p_board_square_id: squareId })
   },
 
-  reportGuess(boardSquareId: string, result: string) {
-    return rpc<string>('report_guess', {
-      p_board_square_id: boardSquareId,
-      p_result: result,
-    })
+  submitGuess(gameId: string, text: string) {
+    return rpc<string>('submit_guess', { p_game_id: gameId, p_guess_text: text })
+  },
+
+  /** An observer taps the square matching a target's guess. Returns the guess result. */
+  confirmGuess(guessId: string, boardSquareId: string) {
+    return rpc<string>('confirm_guess', { p_guess_id: guessId, p_board_square_id: boardSquareId })
+  },
+
+  /** An observer says a guess is not on their board. Returns 'pending' or 'incorrect'. */
+  declineGuess(guessId: string) {
+    return rpc<string>('decline_guess', { p_guess_id: guessId })
+  },
+
+  /** The target names who gave away a post-action guess, or null for nobody. */
+  nameGiveaway(guessId: string, playerId: string | null) {
+    return rpc<void>('name_giveaway', { p_guess_id: guessId, p_giveaway_player_id: playerId })
+  },
+
+  /** Host fallback: mark a pending guess incorrect. */
+  resolveGuessIncorrect(guessId: string) {
+    return rpc<void>('resolve_guess', { p_guess_id: guessId })
+  },
+
+  /** Ids of guesses the current player has said are not on their board. */
+  async getMyGuessDeclines(): Promise<string[]> {
+    await ensureAnonymousAuth()
+    const { data, error } = await supabase.from('guess_declines').select('guess_id')
+    if (error) throw error
+    return (data ?? []).map((d) => d.guess_id)
   },
 
   async getGame(gameId: string): Promise<Game | null> {

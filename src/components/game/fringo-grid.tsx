@@ -1,16 +1,15 @@
-import { useRef } from 'react'
 import { Check, Lock, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BoardSquareWithAction } from '@/types/app'
-
-const LONG_PRESS_MS = 500
 
 interface FringoGridProps {
   rows: number
   cols: number
   squares: BoardSquareWithAction[]
   onMark?: (squareId: string) => void
-  onLongPress?: (square: BoardSquareWithAction) => void
+  /** Answering a guess: tapping a square picks it instead of marking it */
+  pickMode?: boolean
+  onPick?: (squareId: string) => void
   disabled?: boolean
   /** Board-level lock (e.g. target claimed) — grey overlay + lock icon */
   locked?: boolean
@@ -20,7 +19,7 @@ interface FringoGridProps {
   claimedBy?: string
 }
 
-export function FringoGrid({ rows, cols, squares, onMark, onLongPress, disabled, locked, wonFringo, claimedBy }: FringoGridProps) {
+export function FringoGrid({ rows, cols, squares, onMark, pickMode, onPick, disabled, locked, wonFringo, claimedBy }: FringoGridProps) {
   const grid: (BoardSquareWithAction | null)[][] = Array.from({ length: rows }, () =>
     Array.from({ length: cols }, () => null),
   )
@@ -48,7 +47,8 @@ export function FringoGrid({ rows, cols, squares, onMark, onLongPress, disabled,
                 square={sq}
                 disabled={disabled}
                 onMark={onMark}
-                onLongPress={onLongPress}
+                pickMode={pickMode}
+                onPick={onPick}
               />
             )
           }),
@@ -83,68 +83,40 @@ function SquareButton({
   square,
   disabled,
   onMark,
-  onLongPress,
+  pickMode,
+  onPick,
 }: {
   square: BoardSquareWithAction
   disabled?: boolean
   onMark?: (squareId: string) => void
-  onLongPress?: (square: BoardSquareWithAction) => void
+  pickMode?: boolean
+  onPick?: (squareId: string) => void
 }) {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const longPressedRef = useRef(false)
-
   const isFree = square.state === 'free'
   const isMarked = square.state === 'marked' || square.state === 'winning'
   const isLocked = square.state === 'locked'
-  const canMark = !disabled && square.state === 'unmarked' && onMark
-  const canLongPress = !disabled && !isFree && !isLocked && onLongPress
-
-  function clearTimer() {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-  }
-
-  function startLongPress() {
-    if (!canLongPress) return
-    longPressedRef.current = false
-    clearTimer()
-    timerRef.current = setTimeout(() => {
-      longPressedRef.current = true
-      onLongPress?.(square)
-    }, LONG_PRESS_MS)
-  }
+  const canPick = !!pickMode && !disabled && !isFree && !isLocked && !!onPick
+  const canMark = !pickMode && !disabled && square.state === 'unmarked' && !!onMark
+  const canTap = canPick || canMark
 
   function handleClick() {
-    if (longPressedRef.current) {
-      longPressedRef.current = false
-      return
-    }
-    if (canMark) onMark(square.id)
+    if (canPick) onPick?.(square.id)
+    else if (canMark) onMark?.(square.id)
   }
 
   return (
     <button
       type="button"
-      disabled={!canMark && !canLongPress}
+      disabled={!canTap}
       onClick={handleClick}
-      onMouseDown={startLongPress}
-      onMouseUp={clearTimer}
-      onMouseLeave={clearTimer}
-      onTouchStart={startLongPress}
-      onTouchEnd={clearTimer}
-      onTouchCancel={clearTimer}
-      onContextMenu={(e) => {
-        if (canLongPress) e.preventDefault()
-      }}
       className={cn(
         'relative aspect-square rounded-md border p-1 text-left text-[10px] leading-tight transition-colors sm:text-xs',
         isFree && 'border-primary/40 bg-primary/10 font-semibold',
         isMarked && 'border-emerald-500/50 bg-emerald-500/20',
         (isLocked || square.state === 'unmarked') && 'border-border bg-card',
-        !disabled && square.state === 'unmarked' && 'hover:border-primary/50',
-        (canMark || canLongPress) && 'cursor-pointer active:scale-95',
+        canMark && 'hover:border-primary/50',
+        canPick && 'border-amber-400/70 hover:bg-amber-400/10',
+        canTap && 'cursor-pointer active:scale-95',
         disabled && 'cursor-not-allowed',
       )}
     >

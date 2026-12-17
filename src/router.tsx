@@ -168,7 +168,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-export function GameNav({ gameId, status }: { gameId: string; status: string }) {
+export function GameNav({ gameId, status, guessAlerts = 0 }: { gameId: string; status: string; guessAlerts?: number }) {
   const links: Array<{
     to: '/game/$gameId' | '/game/$gameId/setup' | '/game/$gameId/boards' | '/game/$gameId/guess' | '/game/$gameId/scoreboard' | '/game/$gameId/reveal'
     label: string
@@ -195,6 +195,11 @@ export function GameNav({ gameId, status }: { gameId: string; status: string }) 
           className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground [&.active]:bg-primary [&.active]:text-primary-foreground"
         >
           {l.label}
+          {l.to === '/game/$gameId/guess' && guessAlerts > 0 && (
+            <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-semibold text-black">
+              {guessAlerts}
+            </span>
+          )}
         </Link>
       ))}
     </nav>
